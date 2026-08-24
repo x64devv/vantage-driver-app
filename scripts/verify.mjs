@@ -255,6 +255,42 @@ ok('PAY row present and queued to the payments endpoint', t.includes('Queued · 
 ok('SERIAL row is Bound', /SERIAL #G-000004791204/.test(t));
 ok('serial row names the HTB field, and says this sale has none', t.includes('this sale is not on hire-to-buy'));
 ok('PROOF-MEDIA held for wifi', t.includes('PROOF-MEDIA ×3') && t.includes('Held for wifi'));
+
+/* ── 7a. ⚠⚠ Assembly — TRP-001 §5.7, raised by the delivery, not by a button ── */
+ph = await phone();
+ok('the assembly job raised itself when the stop closed', has(ph, 'ASM-414414'), ph.split('\n').find((l) => l.includes('ASM-')) ?? '');
+ok('it names the line that raised it', has(ph, 'TV Bracket Ellis'));
+ok('it says it was automatic', has(ph, 'raised automatically when stop 4 closed'));
+ok('⚠⚠ the 48-hour clock has a start time and a due time', has(ph, '48-hour clock started 14:11') && has(ph, 'due 14:11, Saturday 22 August'));
+ok('it queues like everything else', has(ph, 'Queued · assembly queue'));
+ok('⚠⚠ there is NO "alert the assembler" button', !/alert.{0,20}assembl/i.test(ph));
+ok('the card says nobody had to phone anyone', has(ph, 'Nobody had to phone anyone'));
+ok('it is not yet sized', has(ph, 'not yet sized'));
+
+/* SIMPLE / COMPLEX — TRP-001 §3.2's own vocabulary, the only estimate TVSH has */
+await page.getByRole('button', { name: 'Complex', exact: true }).click();
+await page.waitForTimeout(250);
+ph = await phone();
+ok('the driver can size the job at the door', has(ph, 'sized Complex by the driver at the door'));
+ok('sizing updates the job rather than raising a second one', (ph.match(/ASM-414414/g) || []).length === 1);
+ok('no minutes field was invented', !/\b\d+\s*min(ute)?s?\b/i.test(ph.split('Assembly')[1] ?? ''));
+
+/* NOT_REQUIRED — a real state in §5.7, and a real thing at a real door */
+await click('The customer will assemble it themselves');
+await page.waitForTimeout(250);
+ph = await phone();
+ok('a declining customer is recorded, not dropped', has(ph, 'NOT_REQUIRED') && has(ph, 'will assemble it themselves'));
+ok('declining stops the clock rather than leaving one running', has(ph, 'No clock runs') && !has(ph, '48-hour clock started'));
+ok('declining still leaves exactly one job row', (ph.match(/ASM-414414/g) || []).length === 1);
+await click('The customer does want an assembler after all');
+await page.waitForTimeout(250);
+ph = await phone();
+ok('and it can be put back', has(ph, '48-hour clock started 14:11'));
+
+await go('/run/');
+t = await text();
+ok('the run list flags the stop before he knocks', has(t, 'ASSEMBLY'));
+await go('/stop/4/closed/');
 void rows;
 
 /* ── 8. Debrief ─────────────────────────────────────────────────────── */

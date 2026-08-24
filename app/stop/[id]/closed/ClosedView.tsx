@@ -9,13 +9,13 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { stopById } from '@/lib/run';
-import { useRun } from '@/lib/state';
-import { Btn, DIV, SectionHead, TrailRow } from '@/components/ui';
+import { ASSEMBLY, CAPTURED, stopById } from '@/lib/run';
+import { assemblyLines, useRun } from '@/lib/state';
+import { ACC, BG, Btn, Card, DIV, INK, SectionHead, TrailRow } from '@/components/ui';
 
 export default function ClosedView({ id }: { id: number }) {
   const router = useRouter();
-  const { s, set, nextStop } = useRun();
+  const { s, set, setAssembly, nextStop } = useRun();
   const stop = stopById(id);
   const outcome = s.done[stop.id] ?? s.lastOutcome ?? 'delivered';
   const failed = outcome === 'failed';
@@ -32,6 +32,14 @@ export default function ClosedView({ id }: { id: number }) {
      would quietly undo the decision he took on the route screen. */
   const nextId = nextStop();
   const next = nextId === null ? null : stopById(nextId);
+
+  /* ⚠⚠ TRP-001 §5.7. The job is ALREADY RAISED by the time this screen renders —
+     completing the delivery did it, which is the only thing that ever gives the
+     48-hour clock a start time. There is deliberately no "alert the assembler"
+     button: that is the phone call in a new costume, and a forgotten press is a
+     clock that never starts. These controls say the two things automation cannot
+     know — how big a job it is, and whether the customer wants it at all. */
+  const needsAssembly = !failed && wrote && assemblyLines(stop).length > 0;
 
   return (
     <div style={{ padding: '18px 18px 26px' }}>
@@ -73,6 +81,69 @@ export default function ClosedView({ id }: { id: number }) {
         </Btn>
       )}
 
+      {needsAssembly && (
+        <Card style={{ marginTop: 16, padding: 12 }}>
+          <SectionHead>Assembly · raised automatically</SectionHead>
+          <div className="pretty" style={{ fontSize: 12, lineHeight: 1.45, opacity: 0.78, marginTop: 8 }}>
+            {s.serviceDeclined
+              ? `Recorded as not required — ${stop.customer} will assemble it. No clock runs, and nobody drives out.`
+              /* ⚠ "started at the signature, 14:11, Saturday 22 August" read as
+                 though the signature happened on Saturday. Start and due are two
+                 different times and the sentence has to say so. */
+              : `The ${ASSEMBLY.clockHours}-hour clock started at the signature, ${CAPTURED.signature} — due ${ASSEMBLY.dueLabel}. Nobody had to phone anyone.`}
+          </div>
+
+          {!s.serviceDeclined && (
+            <>
+              <div style={{ font: '600 13px Archivo, system-ui', marginTop: 12 }}>
+                How big a job is it?
+              </div>
+              {/* ⚠ SIMPLE / COMPLEX is TRP-001 §3.2's own vocabulary and is the
+                  only service-time estimate that exists anywhere in TVSH. Not a
+                  minutes field nobody will maintain. */}
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                {ASSEMBLY.sizes.map((size) => {
+                  const on = s.serviceSize === size;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => setAssembly({ size })}
+                      className={on ? undefined : 'tap8'}
+                      style={{
+                        flex: 1,
+                        minHeight: 48,
+                        border: `1px solid ${DIV}`,
+                        background: on ? ACC : 'transparent',
+                        color: on ? BG : INK,
+                        font: '600 13px Archivo, system-ui',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        paddingLeft: 12,
+                        borderRadius: 0,
+                      }}
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          <Btn
+            kind="ghost"
+            height={44}
+            style={{ width: '100%', marginTop: 8 }}
+            onClick={() => setAssembly({ declined: !s.serviceDeclined })}
+          >
+            {s.serviceDeclined
+              ? 'The customer does want an assembler after all'
+              : 'The customer will assemble it themselves'}
+          </Btn>
+        </Card>
+      )}
+
       {/* ⚠ "Next stop" only exists once this one actually closed. Offering it
           over an empty record list would be the same claim in a button. */}
       {wrote && (
@@ -98,6 +169,8 @@ export default function ClosedView({ id }: { id: number }) {
             sigInk: false,
             collected: '',
             failReason: null,
+            serviceSize: null,
+            serviceDeclined: false,
             stopTrail: [],
           });
           router.push(`/stop/${next.id}`);

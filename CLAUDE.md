@@ -3,7 +3,7 @@
 **Repo:** `XPOS/vantage-driver-app/`
 **What it is:** the demo build of the TVSH driver phone app, from the Claude Design handoff.
 **Deadline:** presentation **Wednesday 26 August 2026**, department heads and directors.
-**Last updated:** 21 August 2026 — *D1–D13 built and driven in a real browser (125 assertions).
+**Last updated:** 21 August 2026 — *D1–D14 built and driven in a real browser (141 assertions).
 Deployed to Vercel. D11, the projector pass, is not done.*
 
 ---
@@ -132,6 +132,38 @@ the other** — the part-payment line still refuses to say what is left.
 
 ⚠ `cashPick` and `partAmount` are gone from `RunState`; **`collected` is the single typed string**,
 and `cashOutcome()` in `lib/state.tsx` is the one place the outcome is decided.
+
+### Assembly — a job that raises itself, 21 August
+
+Asked for: *"a button to alert assemblers when finishing a delivery."* **`TVSH-SDD-TRP-001` §5.7 says
+that is the wrong shape**, and the spec wins on meaning:
+
+> `REQUIRED` is raised **automatically when a Task delivering an assembly-required item completes**,
+> which is what starts the 48-hour assembly clock the FM SOP promises. Today that clock starts at
+> *"the time of knock-down furniture delivery"*, **which nothing records**, and the job is created by
+> **the driver phoning the dispatcher who phones the assembler.**
+
+§C2 lists that phone call as a practice to delete. ⚠⚠ **So there is no "alert the assembler" button —
+that is the phone call in a new costume, and because the press is what starts the clock, a forgotten
+press is a clock that never starts.** Wyne's call, 21 Aug: auto-raise it, and give the driver buttons
+for the two things automation cannot know.
+
+| | |
+|---|---|
+| **Raised by** | closing the delivery. `ASM-414414` appears in the trail with the other four rows, → `Queued · assembly queue` |
+| **The clock** | *"48-hour clock started 14:11 — due 14:11, Saturday 22 August"*. ⚠ Arithmetic, not a guess: 20 Aug 2026 is a Thursday |
+| **The reference** | built from the **invoice**, because the Assembly Sheet keys on `INVOICE NO.` (§3.2) |
+| **What the driver adds** | **Simple / Complex** — ⚠ §3.2's own vocabulary and *"the only service-time estimate that exists anywhere in TVSH"*. Deliberately not a minutes field nobody will maintain |
+| **And** | a ghost: *"The customer will assemble it themselves"* → **`NOT_REQUIRED`**, a real state in §5.7. Recorded, not dropped — it stops an assembler driving across Harare, and the clock stops with it |
+
+⚠ Sizing or declining **replaces** the row rather than raising a second job. There is an assertion
+that exactly one `ASM-414414` ever exists.
+
+⚠ Which lines carry the flag is invented and marked in `lib/run.ts`: the **Restonic queen bed set**
+(stop 3 — knock-down furniture, the FM SOP's own phrase) and the **TV Bracket Ellis 60-120"** (stop 4,
+the demo's own stop — a wall bracket for an 85" panel is not something a customer fits). The washer
+and the freezer are deliberately not flagged rather than over-claiming. The run list carries an
+`ASSEMBLY` tag so the driver knows before he knocks.
 
 ---
 
@@ -343,6 +375,7 @@ ellipsing it would cut the distance or the minutes — the figures the row exist
 | D11 | **Demo pass on the real projector, with the console** | ☐ **not done, and it is not optional** |
 | D12 | **Slim for the room (§3a) + fuel and mileage (§5a)** | ✅ 21 Aug, 115 assertions |
 | D13 | **Cash screen: one typed figure instead of three rows (§3a)** | ✅ 21 Aug, 125 assertions |
+| D14 | **Assembly: `ServiceJob` raised by the delivery, TRP-001 §5.7 (§3a)** | ✅ 21 Aug, 141 assertions |
 
 **Added, not in the original plan:** a numeric keypad on the cash screen for a part payment. The
 handoff hardcoded `USD 600.00 of USD 1 150.00` — a figure from nowhere, printed on a receipt. §7.8 of
@@ -432,7 +465,7 @@ default caret was removed from `next` — because a demo build should not float.
   `next@15.5.4` and, after the security patch, `next@15.5.23`.
 - `node scripts/build-route-cache.mjs` — 7 of 7 routes fetched from OSRM, plus a 24-order brute
   force to check the suggestion (§5).
-- `node serve.mjs`, then `node scripts/verify.mjs` — **125 assertions, 125 pass, 0 fail**, covering:
+- `node serve.mjs`, then `node scripts/verify.mjs` — **141 assertions, 141 pass, 0 fail**, covering:
   every route renders · the whole data-truth pass · the real saving and no placeholder figures ·
   accept **and** reject both writing a trail row · three consignment lines with two unserialised ·
   both stop gates and the label naming what is missing · a single "no" raising the exception panel ·
@@ -444,7 +477,8 @@ default caret was removed from `next` — because a demo build should not float.
   claim a stop closed that was never worked · every cut and every survivor in §3a · and the fuel and
   mileage capture, including **that no km/l is printed from a single fill** · and all five cash
   outcomes, including **that `0` is a refusal that mints no receipt and does not wear the delivery
-  button**.
+  button** · and the assembly job, including **that no "alert the assembler" button exists** and
+  that sizing or declining never raises a second one.
 - Screenshots of all nine screens and all three check layouts, **looked at** — which is how both
   bugs in §10 were found: the marker stacking, and the cold Recorded screen.
 - **Deployed to Vercel** from `github.com/x64devv/vantage-driver-app` — build green, 47 routes

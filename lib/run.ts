@@ -62,6 +62,10 @@ export type Line = {
   desc: string;
   sku: string;
   qty: number;
+  /** ⚠ TRP-001 §4: the consignment line already carries an "assembly required"
+   *  flag. It is what makes §5.7's ServiceJob raise itself when the delivery
+   *  completes — see ASSEMBLY below. */
+  assembly?: boolean;
   /** null when the line carries no serial — the screen says so rather than going blank. */
   serial: string | null;
   capturedBy?: CapturedBy;
@@ -152,7 +156,9 @@ export const STOPS: Stop[] = [
     addressFull: '8 Arcturus Rd, Greendale, Harare', area: 'Greendale',
     phone: '0771 440 233', window: '10:40', latlng: [-17.806, 31.135],
     consignment: 'CN-VE-000411', htb: true, cash: null,
-    lines: [{ desc: 'Restonic queen bed set', sku: 'OB-MP-GB-5500121', qty: 1, serial: null }],
+    /* ⚠ Knock-down furniture — the FM SOP's own phrase, and the thing the
+       48-hour assembly clock was written for. */
+    lines: [{ desc: 'Restonic queen bed set', sku: 'OB-MP-GB-5500121', qty: 1, serial: null, assembly: true }],
   },
   {
     /* ⚠⚠ THE STOP THE WHOLE DEMO TURNS ON. Every identity below appears on the
@@ -170,7 +176,9 @@ export const STOPS: Stop[] = [
          of 3"). Their SKUs are invented — the console records the descriptions
          only, and no SKU for either exists anywhere in the material. They are in
          the same made-up OB-MP-GB- series as every other SKU in this fixture. */
-      { desc: 'TV Bracket Ellis 60-120"', sku: 'OB-MP-GB-3019921', qty: 1, serial: null },
+      /* ⚠ A wall bracket for an 85" panel is not something a customer fits. This
+         is the line that raises the assembly job on the demo's own stop. */
+      { desc: 'TV Bracket Ellis 60-120"', sku: 'OB-MP-GB-3019921', qty: 1, serial: null, assembly: true },
       { desc: 'Sony 600W Home Theatre 5.1Ch HT-S40R', sku: 'OB-MP-GB-3060412', qty: 1, serial: null },
     ],
   },
@@ -311,6 +319,40 @@ export const VEHICLE = {
 };
 
 export const fmtKm = (n: number) => n.toLocaleString('en-GB').replace(/,/g, ' ');
+
+/* ── Assembly ─────────────────────────────────────────────────────────────
+   TVSH-SDD-TRP-001 §5.7: `ServiceJob` runs
+   REQUIRED → SCHEDULED → EN_ROUTE → IN_PROGRESS → COMPLETED, with NOT_REQUIRED
+   off the front and FAILED → rescheduled off the back.
+
+   ⚠⚠ **`REQUIRED` is raised AUTOMATICALLY when a Task delivering an
+   assembly-required item completes** — and that auto-raise is the only thing
+   that ever gives the 48-hour assembly clock a start time. Today the clock is
+   supposed to start at *"the time of knock-down furniture delivery"*, **which
+   nothing records**, and the job exists only because the driver phones the
+   dispatcher who phones the assembler. §C2 lists that phone call as a practice
+   to delete.
+
+   ⚠⚠ SO THERE IS NO "ALERT THE ASSEMBLER" BUTTON, and that is the point. A
+   button the driver must remember to press is the phone call in a new costume,
+   and a forgotten press is a clock that never starts — the defect they already
+   have. Closing the stop raises the job. What the driver's buttons DO say is the
+   thing automation cannot know: how big a job it is, and whether the customer
+   wants it at all. Wyne's call, 21 Aug.
+
+   ⚠ `SIMPLE` / `COMPLEX` is TRP-001 §3.2's own vocabulary and is *"the only
+   service-time estimate that exists anywhere in TVSH"* — kept deliberately
+   rather than inventing a minutes field nobody will maintain. The Assembly Sheet
+   keys on INVOICE NO., which is why the reference is built from the invoice. */
+export const ASSEMBLY = {
+  clockHours: 48,
+  /** ⚠ Arithmetic, not a guess: 20 August 2026 is a Thursday, so 48 hours from
+   *  the 14:11 signature is Saturday 22 August at 14:11. */
+  dueLabel: '14:11, Saturday 22 August',
+  sizes: ['Simple', 'Complex'] as const,
+};
+
+export type AssemblySize = (typeof ASSEMBLY.sizes)[number];
 
 /* ── The receipt series ───────────────────────────────────────────────────
    PAY-<store>-<terminal>-<sequence6>, minted on the device with no server round

@@ -58,6 +58,11 @@ On the money screen the driver types what he collected and the app reads the out
 — full, part, over, or **zero, which is a refusal and not a delivery**: it names `PaymentNotMade`,
 says the goods come back, and mints no receipt.
 
+Closing a delivery that carries an assembly-required line **raises the assembly job by itself** and
+starts the 48-hour clock — TRP-001 §5.7, and the reason there is no "alert the assembler" button. The
+driver's buttons say the two things automation cannot know: whether the job is **Simple or Complex**,
+and whether the customer would rather assemble it themselves.
+
 The driver types his own odometer readings — out at sign-in, in at the debrief — and the litres
 drawn. The debrief shows the distance between the two readings and **deliberately shows no km/l**:
 litres drawn is a tank fill, not fuel burned, and one fill is not an efficiency figure.

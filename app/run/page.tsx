@@ -110,6 +110,9 @@ export default function TodaysRun() {
           if (x.htb) tags.push('HTB');
           if (x.lines.some((l) => l.serial?.startsWith('#G'))) tags.push('SERIALISED');
           if (x.receiptScanAtFarEnd) tags.push('RECEIPT SCAN');
+          /* ⚠ Worth knowing before he knocks: this stop will raise an assembly
+             job when it closes, and the customer will ask about it at the door. */
+          if (x.lines.some((l) => l.assembly)) tags.push('ASSEMBLY');
 
           const edge =
             st === 'current' ? ACC : st === 'pending' ? 'transparent' : 'rgba(32,30,29,.25)';

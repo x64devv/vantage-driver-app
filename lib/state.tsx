@@ -12,8 +12,9 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
-  CAPTURED, CHECKS, RECEIPT_NO, SEEDED_TRAIL, STOPS, TRIP, VEHICLE,
-  stopById, type CheckId, type DepositCode, type ReasonCode, REASONS,
+  ASSEMBLY, CAPTURED, CHECKS, RECEIPT_NO, SEEDED_TRAIL, STOPS, TRIP, VEHICLE,
+  stopById, type AssemblySize, type CheckId, type DepositCode, type ReasonCode,
+  type Stop, REASONS,
 } from './run';
 
 export type TrailState = 'Queued' | 'Held' | 'Bound';
@@ -64,6 +65,11 @@ export type RunState = {
   odoIn: string;
   litres: string;
   fuelCost: string;
+  /* ⚠ TRP-001 §5.7. The job itself is raised automatically when the stop closes;
+     these two hold only what the DRIVER adds at the door — how big a job it is,
+     and whether the customer wants it at all. */
+  serviceSize: AssemblySize | null;
+  serviceDeclined: boolean;
   deposit: DepositCode;
   signedOff: boolean;
   done: Partial<Record<number, Outcome>>;
@@ -92,6 +98,8 @@ export const initialState = (): RunState => ({
   odoIn: '',
   litres: '',
   fuelCost: '',
+  serviceSize: null,
+  serviceDeclined: false,
   deposit: 'BR',
   signedOff: false,
   /* Stops 1–3 were delivered this morning; the run starts mid-day at stop 4. */
@@ -106,6 +114,47 @@ export const initialState = (): RunState => ({
   navMode: 'map',
 });
 
+/* ── Assembly, TRP-001 §5.7 ──────────────────────────────────────────────
+   ⚠⚠ The job is raised by the DELIVERY COMPLETING, never by a button. That
+   auto-raise is the only thing that ever gives the 48-hour clock a start time —
+   today it is supposed to start at "the time of knock-down furniture delivery",
+   which nothing records, and the job exists only because the driver phones the
+   dispatcher who phones the assembler (§C2, a practice to delete). */
+
+export const assemblyLines = (stop: Stop) => stop.lines.filter((l) => l.assembly);
+
+/** The Assembly Sheet keys on INVOICE NO. (§3.2), so the reference does too. */
+export const assemblyRef = (stop: Stop) => `ASM-${stop.invoice ?? stop.consignment}`;
+
+export function assemblyEntry(
+  stop: Stop,
+  size: AssemblySize | null,
+  declined: boolean,
+): TrailEntry {
+  const what = assemblyLines(stop).map((l) => l.desc).join(' · ');
+  const base = `${what} · raised automatically when stop ${stop.seq} closed`;
+  if (declined) {
+    /* ⚠ NOT_REQUIRED is a real state in §5.7, and a customer saying "leave it,
+       I'll do it" is a real thing at a real door. Recording it stops an
+       assembler driving across Harare for nothing — and it is recorded, not
+       silently dropped. */
+    return {
+      ref: assemblyRef(stop),
+      detail: `${base}, then NOT_REQUIRED — the customer will assemble it themselves, said at the door to ${TRIP.driver.name}. No clock runs.`,
+      dest: 'Queued · assembly queue',
+      state: 'Queued',
+    };
+  }
+  return {
+    ref: assemblyRef(stop),
+    detail:
+      `${base} · ${ASSEMBLY.clockHours}-hour clock started ${CAPTURED.signature}, due ${ASSEMBLY.dueLabel}` +
+      (size ? ` · sized ${size} by the driver at the door` : ' · not yet sized'),
+    dest: 'Queued · assembly queue',
+    state: 'Queued',
+  };
+}
+
 const KEY = 'vantage-driver-run-v1';
 
 type Ctx = {
@@ -114,6 +163,8 @@ type Ctx = {
   reset: () => void;
   completeStop: () => void;
   failStop: () => void;
+  /** Records what the driver adds to an already-raised assembly job. */
+  setAssembly: (patch: { size?: AssemblySize; declined?: boolean }) => void;
   nextStop: () => number | null;
   ready: boolean;
 };
@@ -228,6 +279,14 @@ export function RunProvider({ children }: { children: ReactNode }) {
       state: 'Held',
     });
 
+    /* ⚠⚠ TRP-001 §5.7: the ServiceJob raises ITSELF because the delivery
+       completed. Nobody pressed anything, and that is the whole argument — the
+       48-hour clock now has a start time that was recorded rather than
+       remembered. */
+    if (assemblyLines(stop).length > 0) {
+      entries.push(assemblyEntry(stop, null, false));
+    }
+
     set((prev) => ({
       stopTrail: entries,
       trail: [...entries, ...prev.trail],
@@ -259,6 +318,23 @@ export function RunProvider({ children }: { children: ReactNode }) {
     }));
   };
 
+  /* ⚠ Replaces the already-written row rather than appending a second one. The
+     job was raised once; this is the same job learning what the driver saw. */
+  const setAssembly = (patch: { size?: AssemblySize; declined?: boolean }) => {
+    const stop = stopById(s.stopId);
+    const size = patch.size ?? (patch.declined ? null : s.serviceSize);
+    const declined = patch.declined ?? (patch.size ? false : s.serviceDeclined);
+    const entry = assemblyEntry(stop, size, declined);
+    const swap = (rows: TrailEntry[]) =>
+      rows.map((r) => (r.ref === entry.ref ? entry : r));
+    set((prev) => ({
+      serviceSize: size,
+      serviceDeclined: declined,
+      trail: swap(prev.trail),
+      stopTrail: swap(prev.stopTrail),
+    }));
+  };
+
   /** The next stop on the order in force, or null when the run is done. */
   const nextStop = () => {
     const order = s.orderAccepted ? TRIP.optimisedOrder : TRIP.dispatcherOrder;
@@ -267,7 +343,7 @@ export function RunProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <RunCtx.Provider value={{ s, set, reset, completeStop, failStop, nextStop, ready }}>
+    <RunCtx.Provider value={{ s, set, reset, completeStop, failStop, setAssembly, nextStop, ready }}>
       {children}
     </RunCtx.Provider>
   );
