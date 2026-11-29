@@ -538,3 +538,9 @@ From `XPOS/CLAUDE.md` §8, and they apply here even though this is a demo:
 - **Comment the reasoning, not the mechanics.** ⚠ marks a load-bearing decision; ⚠⚠ marks one that
   will hurt somebody.
 - **Verify against the real thing, and say plainly what you have not verified.**
+
+## VTracker
+
+- **Project key in VTracker:** `VDRV` — https://vtracker.wynechitambara.com/projects/VDRV
+- At the start and end of a working session, use the `vtracker-sync` skill to read this project's status and post progress, issues and hours — recorded as the person you're working with (their own personal token from `vtracker.env`; never a shared key).
+- Only post what actually happened; never log hours the person didn't state.
